@@ -8,10 +8,12 @@ import (
 )
 
 func nodeToStore(n Node) nodestore.Node {
-	loc := n.Local
-	if loc == nil {
-		loc = map[string]float64{}
-	}
+	// Copy Local so the store owns its metrics map and does not share the
+	// underlying hmap with the caller. Collectors batch-register several
+	// nodes against one shared local map and then clear/reuse it to save
+	// memory; aliasing here would zero out already-attached metrics and
+	// drop RollUp totals. Mirrors the RolledUp copy below.
+	loc := copyFloatMap(n.Local)
 	roll := make(map[string]float64, len(n.RolledUp))
 	for k, v := range n.RolledUp {
 		roll[k] = v
